@@ -56,3 +56,32 @@ To revert:
 ```sh
 launchctl unsetenv DOCKER_HOST
 ```
+
+### cursor-server
+
+OrbStack's Docker API does not implement the endpoint Cursor uses to inject `cursor-server` into the container, causing it to hang at "Opening Remote..." indefinitely. After every container rebuild, run this once from a host terminal:
+
+```sh
+make cursor-server
+```
+
+Then in Cursor: **Remote → Close Remote Connection → Reopen in Container**.
+
+The `cursor-server` binary is pre-downloaded into the image at `/opt/cursor-server/` so the `make` target does a local copy only — no network download. When upgrading Cursor, update `CURSOR_COMMIT` in `.devcontainer/Dockerfile`:
+
+```sh
+python3 -c "import json; print(json.load(open('/Applications/Cursor.app/Contents/Resources/app/product.json'))['commit'])"
+```
+
+Then rebuild the image.
+
+## Opening the devcontainer
+
+1. Open the `token` folder in Cursor
+2. When prompted, choose **Reopen in Container** — or run **Dev Containers: Rebuild and Reopen in Container** from the command palette
+3. Wait until Cursor shows "Opening Remote..." in the status bar and stops progressing
+4. In a local (host) terminal, from the project directory: `make cursor-server`
+5. In Cursor: **Remote → Close Remote Connection**
+6. In Cursor: **Dev Containers: Reopen in Container**
+
+Steps 3–6 are required after every container rebuild due to the OrbStack limitation described above.

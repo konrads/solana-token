@@ -22,7 +22,8 @@
     "overrides": {
       "uuid": "^9.0.0",
       "litesvm": "^0.8.0"
-    }
+    },
+    "onlyBuiltDependencies": ["bufferutil", "utf-8-validate"]
   },
   "jest": {
     "preset": "ts-jest",

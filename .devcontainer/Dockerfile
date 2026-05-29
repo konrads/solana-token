@@ -8,7 +8,7 @@ ENV GIT_TERMINAL_PROMPT=0
 RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config libssl-dev libudev-dev \
     llvm libclang-dev protobuf-compiler \
-    ca-certificates \
+    procps ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Anchor 1.0.2 — direct install
@@ -49,7 +49,21 @@ RUN printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/agave-install \
     && chmod +x /usr/local/bin/agave-install /usr/local/bin/solana
 
 # Git aliases
-RUN echo 'alias gs="git status"' > /etc/profile.d/aliases.sh
+RUN echo 'alias gst="git status"' >> /etc/bash.bashrc
+
+# Pre-install cursor-server (linux/arm64) into the image.
+#
+# OrbStack's Docker API does not implement the putArchive endpoint that Cursor
+# uses to inject cursor-server at container startup, causing it to hang at
+# "Opening Remote..." indefinitely. Pre-downloading here bypasses that step.
+# Safe to include for Docker Desktop too — it just avoids the runtime download.
+#
+# Update CURSOR_COMMIT when upgrading Cursor:
+#   python3 -c "import json; print(json.load(open('/Applications/Cursor.app/Contents/Resources/app/product.json'))['commit'])"
+ARG CURSOR_COMMIT=009bb5a3600dd98fe1c1f25798f767f686e14750
+RUN mkdir -p /opt/cursor-server && \
+    curl -fsSL "https://cursor.blob.core.windows.net/remote-releases/${CURSOR_COMMIT}/vscode-reh-linux-arm64.tar.gz" | \
+    tar -xz -C /opt/cursor-server
 
 # pnpm requires a TTY when purging node_modules; CI=true bypasses the prompt
 ENV CI=true
