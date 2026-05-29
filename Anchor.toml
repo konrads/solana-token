@@ -10,7 +10,7 @@ token = "63ReeXh1ds4RJvMjCTthcpCtdPAPciDPsegnYcY7GpGR"
 
 [provider]
 cluster = "localnet"
-wallet = "~/.config/solana/id.json"
+wallet = "./wallet.json"
 
 [scripts]
 test = "pnpm jest"

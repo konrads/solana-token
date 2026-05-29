@@ -1,3 +1,4 @@
 target
 .pnpm-store/
 node_modules/
+*.bk
