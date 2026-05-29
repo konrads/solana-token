@@ -1,0 +1,43 @@
+[package]
+name = "token"
+version = "0.1.0"
+description = "Solana counter program (WebiSoft interview prep)"
+edition = "2021"
+
+[lib]
+# cdylib  — compiled by `anchor build` into target/deploy/token.so (the on-chain binary).
+# lib     — standard Rust lib output; lets other crates import this one and enables `cargo test`.
+crate-type = ["cdylib", "lib"]
+name = "token"
+
+[features]
+# Nothing enabled by default; all features are opt-in.
+default = []
+
+# cpi: convenience alias used by programs that want to CPI into this one.
+#   Add `token = { features = ["cpi"] }` to the caller's Cargo.toml.
+#   Activates no-entrypoint so the caller doesn't link in a second program entrypoint.
+cpi = ["no-entrypoint"]
+
+# no-entrypoint: strips the Solana program entrypoint from compilation.
+#   Required when another program depends on this crate (via CPI) to avoid
+#   duplicate entrypoint linker errors.
+no-entrypoint = []
+
+# no-idl: excludes IDL generation code from the build.
+#   Useful for downstream crates that only need account/instruction types,
+#   not the full IDL machinery.
+no-idl = []
+
+# no-log-ix-name: disables automatic "Program log: Instruction: <Name>" logging.
+#   Reduces compute unit usage in CPI-heavy programs; rarely needed otherwise.
+no-log-ix-name = []
+
+# idl-build: REQUIRED for IDL generation.
+#   `anchor build` passes --features idl-build when producing target/idl/token.json.
+#   Without this, no IDL is written and TypeScript types / program.methods.* won't exist.
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+# Version must match the installed Anchor CLI version (check with `anchor --version`).
+anchor-lang = { version = "1.0.2", features = ["init-if-needed"] }
