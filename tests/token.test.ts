@@ -11,12 +11,12 @@ describe("counter", () => {
   const program = createProgram();
   let counterPda: PublicKey;
 
-  beforeEach(() => {
-    client.expireBlockhash();
-  });
-
   beforeAll(() => {
     counterPda = findCounterPda(provider.wallet.publicKey);
+  });
+
+  beforeEach(() => {
+    client.expireBlockhash();
   });
 
   it("initializes the counter at zero", async () => {

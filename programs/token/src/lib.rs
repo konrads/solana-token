@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-// Placeholder ID — replaced by `anchor keys sync` in bootstrap.sh.
+// Placeholder ID — run `anchor keys sync` to replace with the program keypair address.
 declare_id!("63ReeXh1ds4RJvMjCTthcpCtdPAPciDPsegnYcY7GpGR");
 
 #[program]

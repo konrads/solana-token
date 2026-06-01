@@ -2,3 +2,4 @@ target
 .pnpm-store/
 node_modules/
 *.bk
+.devcontainer/cursor-server.tar.gz

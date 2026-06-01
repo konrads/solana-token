@@ -2,12 +2,12 @@
 
 Solana program template — Anchor 1.0 / Jest / LiteSVM.
 
-Counter program used as a foundation for vesting and airdrop program development.
+Token program — starting with a counter as the foundation, evolving toward vesting and airdrop functionality.
 
 ## Usage
 
 ```bash
-anchor build   # compiles program + generates target/types
+anchor build   # compiles program + generates target/idl and target/types
 pnpm jest      # runs tests via LiteSVM (no validator needed)
 ```
 
@@ -59,29 +59,39 @@ launchctl unsetenv DOCKER_HOST
 
 ### cursor-server
 
-OrbStack's Docker API does not implement the endpoint Cursor uses to inject `cursor-server` into the container, causing it to hang at "Opening Remote..." indefinitely. After every container rebuild, run this once from a host terminal:
+OrbStack's Docker API does not implement `putArchive` (Docker's file-copy-into-container endpoint). Cursor's devcontainer CLI always uses `putArchive` to inject a bootstrap script on first connection, so it hangs at "Opening Remote..." on a fresh container.
+
+**How the image works around this:** cursor-server is pre-baked into the image at `/vscode/vscode-reh-linux-arm64` — the exact path Cursor checks. Since there is no volume mounted at `/vscode`, the image content is visible at runtime and Cursor finds the server immediately.
+
+The tarball is not committed to the repo (~100MB). Fetch it before building:
+
+```sh
+make fetch-cursor-server
+```
+
+Re-run and rebuild the image when upgrading Cursor.
+
+## Opening the devcontainer
+
+Before the first build, or after upgrading Cursor:
+
+```sh
+make fetch-cursor-server
+```
+
+Then in Cursor: **Dev Containers: Rebuild and Reopen in Container**.
+
+Cursor will hang at "Opening Remote..." — this is expected (OrbStack's missing `putArchive`). The container is running and cursor-server is already in place. Close the connection and reopen:
+
+1. In Cursor: **Remote → Close Remote Connection**
+2. In Cursor: **Dev Containers: Reopen in Container** (not Rebuild)
+
+Done. Subsequent reconnects use **Reopen in Container** directly — no hang.
+
+**Fallback** — if Reopen is still stuck, run from a host terminal:
 
 ```sh
 make cursor-server
 ```
 
 Then in Cursor: **Remote → Close Remote Connection → Reopen in Container**.
-
-The `cursor-server` binary is pre-downloaded into the image at `/opt/cursor-server/` so the `make` target does a local copy only — no network download. When upgrading Cursor, update `CURSOR_COMMIT` in `.devcontainer/Dockerfile`:
-
-```sh
-python3 -c "import json; print(json.load(open('/Applications/Cursor.app/Contents/Resources/app/product.json'))['commit'])"
-```
-
-Then rebuild the image.
-
-## Opening the devcontainer
-
-1. Open the `token` folder in Cursor
-2. When prompted, choose **Reopen in Container** — or run **Dev Containers: Rebuild and Reopen in Container** from the command palette
-3. Wait until Cursor shows "Opening Remote..." in the status bar and stops progressing
-4. In a local (host) terminal, from the project directory: `make cursor-server`
-5. In Cursor: **Remote → Close Remote Connection**
-6. In Cursor: **Dev Containers: Reopen in Container**
-
-Steps 3–6 are required after every container rebuild due to the OrbStack limitation described above.

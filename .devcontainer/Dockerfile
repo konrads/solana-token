@@ -55,15 +55,17 @@ RUN echo 'alias gst="git status"' >> /etc/bash.bashrc
 #
 # OrbStack's Docker API does not implement the putArchive endpoint that Cursor
 # uses to inject cursor-server at container startup, causing it to hang at
-# "Opening Remote..." indefinitely. Pre-downloading here bypasses that step.
-# Safe to include for Docker Desktop too — it just avoids the runtime download.
+# "Opening Remote..." indefinitely. Installing here places cursor-server at
+# the path Cursor checks, with a READY marker so it is treated as already
+# installed and putArchive is skipped.
 #
-# Update CURSOR_COMMIT when upgrading Cursor:
-#   python3 -c "import json; print(json.load(open('/Applications/Cursor.app/Contents/Resources/app/product.json'))['commit'])"
-ARG CURSOR_COMMIT=009bb5a3600dd98fe1c1f25798f767f686e14750
-RUN mkdir -p /opt/cursor-server && \
-    curl -fsSL "https://cursor.blob.core.windows.net/remote-releases/${CURSOR_COMMIT}/vscode-reh-linux-arm64.tar.gz" | \
-    tar -xz -C /opt/cursor-server
+# Requires the tarball to be fetched first on the host: make fetch-cursor-server
+# Re-run and rebuild when upgrading Cursor.
+RUN --mount=type=bind,source=cursor-server.tar.gz,target=/tmp/cursor-server.tar.gz \
+    tar -xzf /tmp/cursor-server.tar.gz -C /tmp && \
+    mkdir -p /vscode && \
+    mv /tmp/vscode-reh-linux-arm64 /vscode/vscode-reh-linux-arm64 && \
+    touch /vscode/vscode-reh-linux-arm64/READY
 
 # pnpm requires a TTY when purging node_modules; CI=true bypasses the prompt
 ENV CI=true
