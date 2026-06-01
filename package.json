@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@anchor-lang/core": "^1.0.2",
+    "@solana/spl-token": "^0.4.14",
     "@solana/web3.js": "^1.98.0"
   },
   "devDependencies": {
@@ -23,7 +24,11 @@
       "uuid": "^9.0.0",
       "litesvm": "^0.8.0"
     },
-    "onlyBuiltDependencies": ["bufferutil", "utf-8-validate"]
+    "onlyBuiltDependencies": [
+      "bigint-buffer",
+      "bufferutil",
+      "utf-8-validate"
+    ]
   },
   "jest": {
     "testEnvironment": "node",
@@ -31,14 +36,17 @@
       "**/tests/**/*.test.ts"
     ],
     "transform": {
-      "^.+\\.tsx?$": ["ts-jest", {
-        "tsconfig": {
-          "module": "commonjs",
-          "target": "es2020",
-          "esModuleInterop": true,
-          "resolveJsonModule": true
+      "^.+\\.tsx?$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "module": "commonjs",
+            "target": "es2020",
+            "esModuleInterop": true,
+            "resolveJsonModule": true
+          }
         }
-      }]
+      ]
     }
   }
 }

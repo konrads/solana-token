@@ -38,8 +38,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# pnpm 9
-RUN npm install -g pnpm@9
+# pnpm 9 + node-gyp (required to build native addons e.g. bigint-buffer)
+RUN npm install -g pnpm@9 node-gyp
 
 # Anchor's toolchain manager requires agave-install and solana stubs in PATH.
 # Anza publishes no linux/aarch64 installer, so stubs satisfy the check without downloading.

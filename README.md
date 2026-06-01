@@ -2,7 +2,7 @@
 
 Solana program template — Anchor 1.0 / Jest / LiteSVM.
 
-Token program — starting with a counter as the foundation, evolving toward vesting and airdrop functionality.
+Solana vesting program — admin creates schedules locking tokens for beneficiaries with cliff and linear unlock. Airdrop functionality planned.
 
 ## Usage
 

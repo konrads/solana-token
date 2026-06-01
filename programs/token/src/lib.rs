@@ -1,5 +1,14 @@
 use anchor_lang::prelude::*;
 
+pub mod admin;
+pub mod beneficiary;
+pub mod error;
+pub mod state;
+
+use admin::*;
+use beneficiary::*;
+pub use state::VestingSchedule;
+
 // Placeholder ID — run `anchor keys sync` to replace with the program keypair address.
 declare_id!("63ReeXh1ds4RJvMjCTthcpCtdPAPciDPsegnYcY7GpGR");
 
@@ -7,62 +16,17 @@ declare_id!("63ReeXh1ds4RJvMjCTthcpCtdPAPciDPsegnYcY7GpGR");
 pub mod token {
     use super::*;
 
-    pub fn initialize(ctx: Context<Initialize>) -> Result<()> {
-        ctx.accounts.counter.count = 0;
-        Ok(())
+    pub fn create_vesting_schedule(
+        ctx: Context<CreateVestingSchedule>,
+        amount: u64,
+        start_time: i64,
+        cliff_duration: i64,
+        vesting_duration: i64,
+    ) -> Result<()> {
+        admin::create_vesting_schedule(ctx, amount, start_time, cliff_duration, vesting_duration)
     }
 
-    pub fn increment(ctx: Context<Increment>) -> Result<()> {
-        ctx.accounts.counter.count = ctx
-            .accounts
-            .counter
-            .count
-            .checked_add(1)
-            .ok_or(ErrorCode::Overflow)?;
-        Ok(())
+    pub fn claim(ctx: Context<Claim>) -> Result<()> {
+        beneficiary::claim(ctx)
     }
-}
-
-// ── Contexts ──────────────────────────────────────────────────────────────────
-
-#[derive(Accounts)]
-pub struct Initialize<'info> {
-    #[account(
-        init,
-        payer = authority,
-        space = 8 + Counter::INIT_SPACE,
-        seeds = [b"counter", authority.key().as_ref()],
-        bump,
-    )]
-    pub counter: Account<'info, Counter>,
-    #[account(mut)]
-    pub authority: Signer<'info>,
-    pub system_program: Program<'info, System>,
-}
-
-#[derive(Accounts)]
-pub struct Increment<'info> {
-    #[account(
-        mut,
-        seeds = [b"counter", authority.key().as_ref()],
-        bump,
-    )]
-    pub counter: Account<'info, Counter>,
-    pub authority: Signer<'info>,
-}
-
-// ── State ─────────────────────────────────────────────────────────────────────
-
-#[account]
-#[derive(InitSpace)]
-pub struct Counter {
-    pub count: u64,
-}
-
-// ── Errors ────────────────────────────────────────────────────────────────────
-
-#[error_code]
-pub enum ErrorCode {
-    #[msg("Counter overflow")]
-    Overflow,
 }
