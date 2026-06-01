@@ -1,7 +1,7 @@
 import * as anchor from "@anchor-lang/core";
 import type { BN } from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
-import { createProgram } from "./program";
+import { createProgram } from "./util";
 import type { Token, TransactionSignature } from "./types";
 
 export class AdminClient {
@@ -18,13 +18,13 @@ export class AdminClient {
     mint: PublicKey,
     adminTokenAccount: PublicKey,
     amount: BN,
-    startTime: BN,
-    cliffDuration: BN,
-    vestingDuration: BN,
+    startUnixTimestamp: BN,
+    cliffDurationSecs: BN,
+    vestingDurationSecs: BN,
   ): Promise<TransactionSignature> {
     return {
       signature: await this.program.methods
-        .createVestingSchedule(amount, startTime, cliffDuration, vestingDuration)
+        .createVestingSchedule(amount, startUnixTimestamp, cliffDurationSecs, vestingDurationSecs)
         .accounts({ admin: this.admin, beneficiary, mint, adminTokenAccount })
         .rpc(),
     };

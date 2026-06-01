@@ -145,9 +145,9 @@ describe("vesting", () => {
       expect(schedule.admin.toString()).toBe(adminProvider.wallet.publicKey.toString());
       expect(schedule.beneficiary.toString()).toBe(keypair.publicKey.toString());
       expect(schedule.amount.toNumber()).toBe(TOTAL_TOKENS);
-      expect(schedule.startTime.toNumber()).toBe(startTime);
-      expect(schedule.cliffDuration.toNumber()).toBe(CLIFF_SECONDS);
-      expect(schedule.vestingDuration.toNumber()).toBe(DURATION_SECONDS);
+      expect(schedule.startUnixTimestamp.toNumber()).toBe(startTime);
+      expect(schedule.cliffDurationSecs.toNumber()).toBe(CLIFF_SECONDS);
+      expect(schedule.vestingDurationSecs.toNumber()).toBe(DURATION_SECONDS);
       expect(schedule.amountClaimed.toNumber()).toBe(0);
     });
   });

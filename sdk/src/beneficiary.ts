@@ -1,7 +1,6 @@
 import * as anchor from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
-import { createProgram } from "./program";
-import { findVestingSchedulePda } from "./pda";
+import { createProgram, findVestingSchedulePda } from "./util";
 import type { Token, TransactionSignature, VestingSchedule } from "./types";
 
 export class BeneficiaryClient {

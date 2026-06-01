@@ -1,6 +1,13 @@
+import * as anchor from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
+import IDL from "./idl.json";
+import type { Token } from "./types";
 
-export const PROGRAM_ID = new PublicKey("63ReeXh1ds4RJvMjCTthcpCtdPAPciDPsegnYcY7GpGR");
+export const PROGRAM_ID = new PublicKey(IDL.address);
+
+export function createProgram(): anchor.Program<Token> {
+  return new anchor.Program<Token>(IDL as unknown as Token);
+}
 
 export function findVestingSchedulePda(admin: PublicKey, beneficiary: PublicKey, mint: PublicKey): PublicKey {
   const [pda] = PublicKey.findProgramAddressSync(

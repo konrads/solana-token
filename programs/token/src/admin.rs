@@ -6,23 +6,23 @@ use crate::state::VestingSchedule;
 pub fn create_vesting_schedule(
     ctx: Context<CreateVestingSchedule>,
     amount: u64,
-    start_time: i64,
-    cliff_duration: i64,
-    vesting_duration: i64,
+    start_unix_timestamp: i64,
+    cliff_duration_secs: i64,
+    vesting_duration_secs: i64,
 ) -> Result<()> {
     require!(amount > 0, VestingError::InvalidAmount);
-    require!(cliff_duration >= 0, VestingError::InvalidCliff);
-    require!(vesting_duration > 0, VestingError::InvalidDuration);
-    require!(cliff_duration <= vesting_duration, VestingError::CliffExceedsDuration);
+    require!(cliff_duration_secs >= 0, VestingError::InvalidCliff);
+    require!(vesting_duration_secs > 0, VestingError::InvalidDuration);
+    require!(cliff_duration_secs <= vesting_duration_secs, VestingError::CliffExceedsDuration);
 
     let schedule = &mut ctx.accounts.vesting_schedule;
     schedule.admin = ctx.accounts.admin.key();
     schedule.beneficiary = ctx.accounts.beneficiary.key();
     schedule.mint = ctx.accounts.mint.key();
     schedule.amount = amount;
-    schedule.start_time = start_time;
-    schedule.cliff_duration = cliff_duration;
-    schedule.vesting_duration = vesting_duration;
+    schedule.start_unix_timestamp = start_unix_timestamp;
+    schedule.cliff_duration_secs = cliff_duration_secs;
+    schedule.vesting_duration_secs = vesting_duration_secs;
     schedule.bump = ctx.bumps.vesting_schedule;
 
     anchor_spl::token::transfer(

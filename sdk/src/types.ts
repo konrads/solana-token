@@ -12,9 +12,9 @@ export type VestingSchedule = {
   beneficiary: PublicKey;
   mint: PublicKey;
   amount: BN;
-  startTime: BN;
-  cliffDuration: BN;
-  vestingDuration: BN;
+  startUnixTimestamp: BN;
+  cliffDurationSecs: BN;
+  vestingDurationSecs: BN;
   amountClaimed: BN;
   bump: number;
 };
