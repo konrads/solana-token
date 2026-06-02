@@ -1,5 +1,6 @@
 import * as anchor from "@anchor-lang/core";
 import { PublicKey } from "@solana/web3.js";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { createProgram, findVestingSchedulePda } from "./util";
 import type { Token, TransactionSignature, VestingSchedule } from "./types";
 
@@ -12,16 +13,17 @@ export class BeneficiaryClient {
     this.program = createProgram();
   }
 
-  async claim(
+  async claimVesting(
     admin: PublicKey,
     mint: PublicKey,
-    beneficiaryTokenAccount: PublicKey,
+    beneficiaryTokenAccount?: PublicKey,
   ): Promise<TransactionSignature> {
     const vestingSchedule = findVestingSchedulePda(admin, this.beneficiary, mint);
+    const tokenAccount = beneficiaryTokenAccount ?? getAssociatedTokenAddressSync(mint, this.beneficiary);
     return {
       signature: await this.program.methods
-        .claim()
-        .accountsPartial({ vestingSchedule, beneficiaryTokenAccount })
+        .claimVesting()
+        .accountsPartial({ vestingSchedule, beneficiaryTokenAccount: tokenAccount })
         .rpc(),
     };
   }

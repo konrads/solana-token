@@ -1,19 +1,22 @@
-use anchor_lang::prelude::*;
-use anchor_spl::token::{Mint, Token, TokenAccount, Transfer};
+use crate::account::VestingSchedule;
 use crate::error::VestingError;
-use crate::state::VestingSchedule;
+use anchor_lang::prelude::*;
+use anchor_spl::token::{CloseAccount, Mint, Token, TokenAccount, Transfer};
 
 pub fn create_vesting_schedule(
     ctx: Context<CreateVestingSchedule>,
     amount: u64,
-    start_unix_timestamp: i64,
-    cliff_duration_secs: i64,
-    vesting_duration_secs: i64,
+    start_unix_timestamp: u64,
+    cliff_duration_secs: u64,
+    vesting_duration_secs: u64,
 ) -> Result<()> {
     require!(amount > 0, VestingError::InvalidAmount);
-    require!(cliff_duration_secs >= 0, VestingError::InvalidCliff);
     require!(vesting_duration_secs > 0, VestingError::InvalidDuration);
-    require!(cliff_duration_secs <= vesting_duration_secs, VestingError::CliffExceedsDuration);
+    require!(
+        cliff_duration_secs <= vesting_duration_secs,
+        VestingError::CliffExceedsDuration
+    );
+    // cpi transfer will ensure amount <= admin_token_account's balance
 
     let schedule = &mut ctx.accounts.vesting_schedule;
     schedule.admin = ctx.accounts.admin.key();
@@ -35,9 +38,49 @@ pub fn create_vesting_schedule(
             },
         ),
         amount,
-    )?;
+    )
+}
 
-    Ok(())
+/// Reclaims rent from the vault and vesting schedule accounts once fully claimed.
+pub fn cleanup_vesting_schedule(ctx: Context<CleanupVestingSchedule>) -> Result<()> {
+    require!(ctx.accounts.vault.amount == 0, VestingError::VaultNotEmpty);
+
+    anchor_spl::token::close_account(CpiContext::new_with_signer(
+        ctx.accounts.token_program.key(),
+        CloseAccount {
+            account: ctx.accounts.vault.to_account_info(),
+            destination: ctx.accounts.admin.to_account_info(),
+            authority: ctx.accounts.vault.to_account_info(),
+        },
+        &[&[
+            b"vault",
+            ctx.accounts.vesting_schedule.key().as_ref(),
+            &[ctx.bumps.vault],
+        ]],
+    ))
+}
+
+#[derive(Accounts)]
+pub struct CleanupVestingSchedule<'info> {
+    #[account(
+        mut,
+        seeds = [b"vesting", admin.key().as_ref(), vesting_schedule.beneficiary.as_ref(), vesting_schedule.mint.as_ref()],
+        bump = vesting_schedule.bump,
+        has_one = admin,
+        close = admin,
+    )]
+    pub vesting_schedule: Account<'info, VestingSchedule>,
+    #[account(
+        mut,
+        seeds = [b"vault", vesting_schedule.key().as_ref()],
+        bump,
+        token::mint = vesting_schedule.mint,
+        token::authority = vault,
+    )]
+    pub vault: Account<'info, TokenAccount>,
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    pub token_program: Program<'info, Token>,
 }
 
 #[derive(Accounts)]

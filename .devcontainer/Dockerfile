@@ -1,5 +1,7 @@
 FROM rust:1.95.0
 
+RUN rustup component add rustfmt clippy
+
 ENV DEBIAN_FRONTEND=noninteractive
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
 ENV GIT_TERMINAL_PROMPT=0

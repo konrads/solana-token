@@ -16,5 +16,4 @@ export type VestingSchedule = {
   cliffDurationSecs: BN;
   vestingDurationSecs: BN;
   amountClaimed: BN;
-  bump: number;
 };

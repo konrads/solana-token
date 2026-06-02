@@ -10,7 +10,10 @@
       "Bash(pnpm rebuild *)",
       "Bash(node-gyp --version)",
       "Bash(npm install *)",
-      "Bash(node-gyp rebuild *)"
+      "Bash(node-gyp rebuild *)",
+      "Bash(cargo clippy *)",
+      "Bash(cargo test *)",
+      "Bash(grep -v \"^$\")"
     ]
   }
 }

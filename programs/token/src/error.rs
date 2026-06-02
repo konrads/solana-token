@@ -4,9 +4,7 @@ use anchor_lang::prelude::*;
 pub enum VestingError {
     #[msg("Amount must be greater than zero")]
     InvalidAmount,
-    #[msg("Cliff duration cannot be negative")]
-    InvalidCliff,
-    #[msg("Vesting duration must be greater than zero")]
+#[msg("Vesting duration must be greater than zero")]
     InvalidDuration,
     #[msg("Cliff duration cannot exceed vesting duration")]
     CliffExceedsDuration,
@@ -14,4 +12,6 @@ pub enum VestingError {
     NothingToClaim,
     #[msg("Arithmetic overflow")]
     Overflow,
+    #[msg("Vault still contains tokens")]
+    VaultNotEmpty,
 }
