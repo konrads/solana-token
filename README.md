@@ -2,14 +2,21 @@
 
 Solana program template — Anchor 1.0 / Jest / LiteSVM.
 
-Solana vesting program — admin creates schedules locking tokens for beneficiaries with cliff and linear unlock. Airdrop functionality planned.
+## Overview
 
-## Usage
+A token vesting program where an admin locks tokens for a beneficiary under a cliff-and-linear-unlock schedule. The beneficiary claims vested tokens incrementally over time. Once fully claimed, the admin can clean up the on-chain accounts and recover the rent.
 
-```bash
-anchor build   # compiles program + generates target/idl and target/types
-pnpm jest      # runs tests via LiteSVM (no validator needed)
-```
+### Program structure (`programs/token/src/`)
+
+The program is split by role amongst others: `admin.rs` handles schedule creation (locking tokens into a per-beneficiary vault PDA) and cleanup (closing accounts and recovering rent once fully claimed); `beneficiary.rs` handles claiming vested tokens from the vault. `account.rs` holds the `VestingSchedule` struct and the `vested_amount` method — pure vesting math with no Anchor dependencies, unit-tested in isolation. `error.rs` defines the program error codes.
+
+### SDK (`sdk/src/`)
+
+The SDK mirrors the program's role split. `AdminClient` covers schedule creation, fetching, and cleanup. `BeneficiaryClient` covers claiming and reading state — notably `fetchVestingState`, which computes derived values (total, vested, claimed, claimable, unvested) client-side from the on-chain schedule. `util.ts` provides PDA derivation helpers shared by both clients, amongst other utilities.
+
+### Tests (`tests/token.test.ts`)
+
+Tests run against LiteSVM — an in-process Solana VM with no validator. This keeps execution in milliseconds and enables direct clock control via `svm.setClock()`, which is essential for testing time-dependent vesting logic without real delays. Amongst others, the test suite covers invalid schedule creation, on-chain field verification, cliff gating, progressive vesting at different %s with vault balance assertions at each step, zero-cliff immediate vesting, independent multi-beneficiary PDAs, and cleanup with rent reclaim verification.
 
 ## Stack
 
@@ -41,9 +48,18 @@ To generate a fresh one (replaces the committed keypair):
 solana-keygen new --no-bip39-passphrase --silent --outfile wallet.json
 ```
 
-## macOS (Apple Silicon)
+## Usage
+
+```bash
+anchor build   # compiles program + generates target/idl and target/types
+pnpm jest      # runs tests via LiteSVM (no validator needed)
+```
+
+## Devcontainer and OrbStack (macOS / Apple Silicon)
 
 Use [OrbStack](https://orbstack.dev) instead of Docker Desktop — runs `linux/arm64` natively without a heavyweight VM. Docker Desktop's Linux VM OOM-kills long Rust compilations like Anchor built from source.
+
+### Environment
 
 Cursor (and other GUI apps) don't inherit shell environment variables on macOS. Tell it where the OrbStack socket is — once per login session:
 
@@ -71,7 +87,7 @@ make fetch-cursor-server
 
 Re-run and rebuild the image when upgrading Cursor.
 
-## Opening the devcontainer
+### Opening the devcontainer
 
 Before the first build, or after upgrading Cursor:
 
