@@ -1,0 +1,30 @@
+[package]
+name = "<program-name>"
+version = "0.1.0"
+description = "<description>"
+edition = "2021"
+
+[lib]
+# cdylib  — compiled by `anchor build` into target/deploy/<name>.so (the on-chain binary).
+# lib     — standard Rust lib output; lets other crates import this one and enables `cargo test`.
+crate-type = ["cdylib", "lib"]
+name = "<program-name>"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[lints.clippy]
+diverging_sub_expression = "allow"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("anchor-debug", "custom-heap", "custom-panic"))', 'cfg(target_os, values("solana"))'] }
+
+[dependencies]
+# Version must match the installed Anchor CLI version (check with `anchor --version`).
+anchor-lang = { version = "<anchor-version>", features = ["init-if-needed"] }
+anchor-spl = { version = "<anchor-version>", features = ["token"] }

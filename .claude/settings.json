@@ -1,19 +1,21 @@
 {
   "permissions": {
     "allow": [
-      "Bash(ln -s ../../target/types/token.ts token.ts)",
-      "Bash(anchor build *)",
-      "Bash(pnpm add *)",
-      "Bash(node -e \"const a = require\\('/workspaces/token/node_modules/.pnpm/@anchor-lang+core@1.0.2_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@6.0.6/node_modules/@anchor-lang/core/dist/cjs/index.js'\\); console.log\\('Wallet:', typeof a.Wallet, 'BN:', typeof a.BN\\)\")",
-      "Bash(node -e \"const {Clock} = require\\('/workspaces/token/node_modules/.pnpm/litesvm@0.8.0_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@6.0.6/node_modules/litesvm/dist/index.js'\\); const svm = new \\(require\\('/workspaces/token/node_modules/.pnpm/litesvm@0.8.0_bufferutil@4.1.0_typescript@5.9.3_utf-8-validate@6.0.6/node_modules/litesvm/dist/index.js'\\).LiteSVM\\)\\(\\); const c = svm.getClock\\(\\); c.unixTimestamp = 9999n; svm.setClock\\(c\\); console.log\\('clock after set:', svm.getClock\\(\\).unixTimestamp\\)\")",
-      "Bash(grep -v \"^  console.warn\\\\|bigint: Failed\\\\|node_modules\\\\|^\\\\s*at \\\\|^$\")",
-      "Bash(pnpm rebuild *)",
-      "Bash(node-gyp --version)",
+      "Bash(anchor *)",
+      "Bash(cargo *)",
+      "Bash(find *)",
+      "Bash(grep *)",
+      "Bash(ln -s *)",
+      "Bash(mv *)",
+      "Bash(node-gyp *)",
       "Bash(npm install *)",
-      "Bash(node-gyp rebuild *)",
-      "Bash(cargo clippy *)",
-      "Bash(cargo test *)",
-      "Bash(grep -v \"^$\")"
+      "Bash(pnpm *)",
+      "Bash(rm *)",
+      "Bash(rustc *)",
+      "Bash(rustup *)",
+      "Bash(solana *)",
+      "WebFetch(*)",
+      "Edit(*)"
     ]
   }
 }
