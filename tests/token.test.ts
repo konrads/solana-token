@@ -27,16 +27,20 @@ describe("vesting", () => {
   let mint: anchor.web3.PublicKey;
   let adminTokenAccount: anchor.web3.PublicKey;
 
-  // Creates a funded beneficiary keypair + provider + client.
-  // Called at describe-scope so the client captures the correct provider.
+  // Creates a funded beneficiary keypair + provider. Called at describe-scope.
   const newBeneficiary = () => {
     const keypair = Keypair.generate();
     svm.airdrop(keypair.publicKey, BigInt(LAMPORTS_PER_SOL));
     const provider = new LiteSVMProvider(svm, new anchor.Wallet(keypair));
+    return { keypair, provider };
+  };
+
+  // Creates a BeneficiaryClient with the correct provider active. Call from beforeAll after mint is set.
+  const makeClient = (keypair: Keypair, provider: LiteSVMProvider): BeneficiaryClient => {
     anchor.setProvider(provider as any);
-    const client = new BeneficiaryClient(keypair.publicKey);
+    const client = new BeneficiaryClient(keypair.publicKey, adminProvider.wallet.publicKey, mint);
     anchor.setProvider(adminProvider as any);
-    return { keypair, provider, client };
+    return client;
   };
 
   // Creates an ATA for `owner`, funded by the admin.
@@ -150,21 +154,23 @@ describe("vesting", () => {
   // ── schedule state ────────────────────────────────────────────────────────
 
   describe("schedule state", () => {
-    const { keypair, client } = newBeneficiary();
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
     let startTime: number;
 
     beforeAll(async () => {
+      client = makeClient(keypair, provider);
       ({ startTime } = await setupSchedule(keypair));
     });
 
     it("stores correct fields on-chain", async () => {
-      const schedule = await client.fetchVestingSchedule(adminProvider.wallet.publicKey, mint);
+      const schedule = await client.fetchVestingSchedule();
       expect(schedule.admin.toString()).toBe(adminProvider.wallet.publicKey.toString());
       expect(schedule.beneficiary.toString()).toBe(keypair.publicKey.toString());
       expect(schedule.amount.toNumber()).toBe(TOTAL_TOKENS);
-      expect(schedule.startUnixTimestamp.toNumber()).toBe(startTime);
-      expect(schedule.cliffDurationSecs.toNumber()).toBe(CLIFF_SECONDS);
-      expect(schedule.vestingDurationSecs.toNumber()).toBe(DURATION_SECONDS);
+      expect(schedule.startUnixTimestamp).toBe(startTime);
+      expect(schedule.cliffDurationSecs).toBe(CLIFF_SECONDS);
+      expect(schedule.vestingDurationSecs).toBe(DURATION_SECONDS);
       expect(schedule.amountClaimed.toNumber()).toBe(0);
     });
   });
@@ -172,35 +178,37 @@ describe("vesting", () => {
   // ── basic claim ───────────────────────────────────────────────────────────
 
   describe("basic claim", () => {
-    const { keypair, client } = newBeneficiary();
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
     let tokenAccount: anchor.web3.PublicKey;
     let startTime: number;
 
     beforeAll(async () => {
+      client = makeClient(keypair, provider);
       ({ startTime, tokenAccount } = await setupSchedule(keypair));
     });
 
     it("fails to claim before cliff", async () => {
       await expect(
-        client.claimVesting(adminProvider.wallet.publicKey, mint)
+        client.claimVesting()
       ).rejects.toThrow(/NothingToClaim/);
     });
 
     it("claims partial amount just after cliff", async () => {
       setTime(startTime, CLIFF_SECONDS + 1);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(Math.floor(TOTAL_TOKENS * (CLIFF_SECONDS + 1) / DURATION_SECONDS));
     });
 
     it("claims remaining tokens at full vesting", async () => {
       setTime(startTime, DURATION_SECONDS);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS);
     });
 
     it("fails when nothing left to claim", async () => {
       await expect(
-        client.claimVesting(adminProvider.wallet.publicKey, mint)
+        client.claimVesting()
       ).rejects.toThrow(/NothingToClaim/);
     });
   });
@@ -208,40 +216,42 @@ describe("vesting", () => {
   // ── progressive vesting ───────────────────────────────────────────────────
 
   describe("progressive vesting", () => {
-    const { keypair, client } = newBeneficiary();
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
     let tokenAccount: anchor.web3.PublicKey;
     let vestingPda: anchor.web3.PublicKey;
     let startTime: number;
 
     beforeAll(async () => {
+      client = makeClient(keypair, provider);
       ({ startTime, tokenAccount } = await setupSchedule(keypair));
       vestingPda = findVestingSchedulePda(adminProvider.wallet.publicKey, keypair.publicKey, mint);
     });
 
     it("claims 25% at quarter vesting", async () => {
       setTime(startTime, DURATION_SECONDS / 4);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS / 4);
       expect(await getTokenBalance(findVaultPda(vestingPda))).toBe(TOTAL_TOKENS * 3 / 4);
     });
 
     it("claims next 25% at half vesting", async () => {
       setTime(startTime, DURATION_SECONDS / 2);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS / 2);
       expect(await getTokenBalance(findVaultPda(vestingPda))).toBe(TOTAL_TOKENS / 2);
     });
 
     it("claims next 25% at three-quarter vesting", async () => {
       setTime(startTime, DURATION_SECONDS * 3 / 4);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS * 3 / 4);
       expect(await getTokenBalance(findVaultPda(vestingPda))).toBe(TOTAL_TOKENS / 4);
     });
 
     it("claims final 25% at full vesting", async () => {
       setTime(startTime, DURATION_SECONDS);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS);
       expect(await getTokenBalance(findVaultPda(vestingPda))).toBe(0);
     });
@@ -250,18 +260,20 @@ describe("vesting", () => {
   // ── zero cliff ────────────────────────────────────────────────────────────
 
   describe("zero cliff", () => {
-    const { keypair, client } = newBeneficiary();
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
     let tokenAccount: anchor.web3.PublicKey;
     let startTime: number;
 
     beforeAll(async () => {
+      client = makeClient(keypair, provider);
       ({ startTime, tokenAccount } = await setupSchedule(keypair, 0));
     });
 
     it("begins vesting immediately from start time", async () => {
       const ONE_MONTH = 30 * 24 * 3600;
       setTime(startTime, ONE_MONTH);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
       const balance = await getTokenBalance(tokenAccount);
       expect(balance).toBe(Math.floor(TOTAL_TOKENS * ONE_MONTH / DURATION_SECONDS));
       expect(balance).toBeGreaterThan(0);
@@ -271,26 +283,30 @@ describe("vesting", () => {
   // ── two beneficiaries ─────────────────────────────────────────────────────
 
   describe("two beneficiaries", () => {
-    const { keypair: keypairA, client: clientA } = newBeneficiary();
-    const { keypair: keypairB, client: clientB } = newBeneficiary();
+    const { keypair: keypairA, provider: providerA } = newBeneficiary();
+    const { keypair: keypairB, provider: providerB } = newBeneficiary();
+    let clientA: BeneficiaryClient;
+    let clientB: BeneficiaryClient;
     let tokenAccountA: anchor.web3.PublicKey;
     let tokenAccountB: anchor.web3.PublicKey;
     let startTime: number;
 
     beforeAll(async () => {
+      clientA = makeClient(keypairA, providerA);
+      clientB = makeClient(keypairB, providerB);
       ({ startTime, tokenAccount: tokenAccountA } = await setupSchedule(keypairA));
       ({ tokenAccount: tokenAccountB } = await setupSchedule(keypairB));
     });
 
     it("beneficiary A claims without affecting beneficiary B", async () => {
       setTime(startTime, DURATION_SECONDS);
-      await clientA.claimVesting(adminProvider.wallet.publicKey, mint);
+      await clientA.claimVesting();
       expect(await getTokenBalance(tokenAccountA)).toBe(TOTAL_TOKENS);
       expect(await getTokenBalance(tokenAccountB)).toBe(0);
     });
 
     it("beneficiary B claims independently", async () => {
-      await clientB.claimVesting(adminProvider.wallet.publicKey, mint);
+      await clientB.claimVesting();
       expect(await getTokenBalance(tokenAccountB)).toBe(TOTAL_TOKENS);
     });
   });
@@ -298,10 +314,12 @@ describe("vesting", () => {
   // ── cleanup schedule ────────────────────────────────────────────────────────
 
   describe("cleanup schedule", () => {
-    const { keypair, client } = newBeneficiary();
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
     let startTime: number;
 
     beforeAll(async () => {
+      client = makeClient(keypair, provider);
       ({ startTime } = await setupSchedule(keypair));
     });
 
@@ -313,7 +331,7 @@ describe("vesting", () => {
 
     it("closes after full claim", async () => {
       setTime(startTime, DURATION_SECONDS);
-      await client.claimVesting(adminProvider.wallet.publicKey, mint);
+      await client.claimVesting();
 
       const schedule = await adminClient.fetchVestingSchedule(keypair.publicKey, mint);
       expect(schedule.amountClaimed.toNumber()).toBe(TOTAL_TOKENS);

@@ -43,6 +43,16 @@ export class AdminClient {
 
   async fetchVestingSchedule(beneficiary: PublicKey, mint: PublicKey): Promise<VestingSchedule> {
     const pda = findVestingSchedulePda(this.admin, beneficiary, mint);
-    return this.program.account.vestingSchedule.fetch(pda);
+    const raw = await this.program.account.vestingSchedule.fetch(pda);
+    return {
+      admin: raw.admin,
+      beneficiary: raw.beneficiary,
+      mint: raw.mint,
+      amount: raw.amount,
+      startUnixTimestamp: raw.startUnixTimestamp.toNumber(),
+      cliffDurationSecs: raw.cliffDurationSecs.toNumber(),
+      vestingDurationSecs: raw.vestingDurationSecs.toNumber(),
+      amountClaimed: raw.amountClaimed,
+    };
   }
 }

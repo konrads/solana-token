@@ -7,13 +7,22 @@ export type TransactionSignature = {
   signature: string;
 };
 
+export type VestingState = {
+  totalAmount: BN;
+  vestedAmount: BN;
+  claimedAmount: BN;
+  claimableAmount: BN;
+  unvestedAmount: BN;
+  isFullyVested: boolean;
+};
+
 export type VestingSchedule = {
   admin: PublicKey;
   beneficiary: PublicKey;
   mint: PublicKey;
   amount: BN;
-  startUnixTimestamp: BN;
-  cliffDurationSecs: BN;
-  vestingDurationSecs: BN;
+  startUnixTimestamp: number;
+  cliffDurationSecs: number;
+  vestingDurationSecs: number;
   amountClaimed: BN;
 };
