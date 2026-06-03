@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "jest"
+    "test": "jest --testPathPattern='\\.test\\.ts$'",
+    "test:integration": "bash scripts/test-integration.sh"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.0.2",

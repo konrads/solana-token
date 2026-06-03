@@ -3,6 +3,7 @@
   "build": {
     "dockerfile": "Dockerfile"
   },
+  "runArgs": ["--security-opt=seccomp=unconfined"],
   "postCreateCommand": "CI=true pnpm install",
   "forwardPorts": [8899, 8900],
   "customizations": {

@@ -52,8 +52,32 @@ solana-keygen new --no-bip39-passphrase --silent --outfile wallet.json
 
 ```bash
 anchor build   # compiles program + generates target/idl and target/types
-pnpm jest      # runs tests via LiteSVM (no validator needed)
+pnpm test      # runs tests via LiteSVM (no validator needed)
+pnpm test:integration  # starts solana-test-validator, deploys, runs integration tests, tears down
 ```
+
+`pnpm test` runs `tests/token.test.ts` against [LiteSVM](https://github.com/LiteSVM/litesvm) — an in-process Solana VM. No external process, no real time delays; the clock is warped directly via `svm.setClock()`. Suitable for fast iteration on program logic.
+
+`pnpm test:integration` runs `tests/token.integration.test.ts` against a real `solana-test-validator`. The script starts the validator, airdrops SOL to the deploy wallet, deploys the program, runs the tests, then kills the validator. Time is not controllable here — vesting durations are kept short and tests use `sleep`. Use this to verify end-to-end behaviour against a full validator stack.
+
+### Running integration tests manually (two terminals)
+
+Useful when iterating — keep the validator alive between runs so you only redeploy as needed.
+
+**Terminal 1** — start the validator and leave it running:
+```bash
+solana-test-validator --reset
+```
+
+**Terminal 2** — airdrop, build, deploy, then run tests:
+```bash
+solana airdrop 10 --url localhost --keypair ./wallet.json
+anchor build
+anchor program deploy --provider.cluster http://localhost:8899 --provider.wallet ./wallet.json
+ANCHOR_PROVIDER_URL=http://localhost:8899 ANCHOR_WALLET=./wallet.json pnpm jest tests/token.integration.test.ts
+```
+
+On subsequent runs you can skip `anchor build` and `anchor program deploy` if the program hasn't changed — just re-run the jest line.
 
 ## Devcontainer and OrbStack (macOS / Apple Silicon)
 

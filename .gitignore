@@ -1,5 +1,6 @@
 target
 .pnpm-store/
 node_modules/
+test-ledger/
 *.bk
 .devcontainer/cursor-server.tar.gz

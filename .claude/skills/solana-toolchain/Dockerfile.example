@@ -19,13 +19,17 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo install --git https://github.com/otter-sec/anchor anchor-cli \
         --tag v<anchor-version> --locked
 
-# cargo-build-sbf + solana-keygen from agave <agave-version>
+# cargo-build-sbf + solana-keygen + solana CLI + solana-test-validator from agave <agave-version>
 # No arm64 binary; build from source. platform-tools-sdk/sbf must be copied alongside the binary.
+# RUSTFLAGS=--cap-lints=warn: agave workspace sets warnings=deny; newer Rust versions
+# emit additional warnings that would otherwise break the build.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     git clone --depth=1 --branch v<agave-version> https://github.com/anza-xyz/agave /tmp/agave \
     && cargo install --path /tmp/agave/platform-tools-sdk/cargo-build-sbf --locked \
     && cargo install --path /tmp/agave/keygen --locked \
+    && cargo install --path /tmp/agave/cli --locked \
+    && RUSTFLAGS="--cap-lints=warn" cargo install --path /tmp/agave/validator --locked \
     && mkdir -p /usr/local/cargo/bin/platform-tools-sdk \
     && cp -r /tmp/agave/platform-tools-sdk/sbf /usr/local/cargo/bin/platform-tools-sdk/ \
     && rm -rf /tmp/agave
@@ -38,12 +42,11 @@ RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
 # pnpm 9 + node-gyp (required to build native addons e.g. bigint-buffer)
 RUN npm install -g pnpm@9 node-gyp
 
-# Anchor's toolchain manager requires agave-install and solana stubs in PATH.
-# Anza publishes no linux/aarch64 installer, so stubs satisfy the check without downloading.
+# Anchor's toolchain manager requires agave-install in PATH.
+# Anza publishes no linux/aarch64 installer, so a stub satisfies the check without downloading.
+# The real solana CLI is installed from source above — no stub needed.
 RUN printf '#!/bin/bash\nexit 0\n' > /usr/local/bin/agave-install \
-    && printf '#!/bin/bash\n[[ "$1" == "--version" ]] && echo "solana-cli <agave-version>" && exit 0\nexit 0\n' \
-        > /usr/local/bin/solana \
-    && chmod +x /usr/local/bin/agave-install /usr/local/bin/solana
+    && chmod +x /usr/local/bin/agave-install
 
 # Pre-install cursor-server (linux/arm64) into the image.
 # OrbStack's Docker API does not implement putArchive — the endpoint Cursor uses to inject
