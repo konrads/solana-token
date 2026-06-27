@@ -107,6 +107,20 @@ describe("vesting integration", () => {
     expect(schedule.vestingDurationSecs).toBe(DURATION_SECS);
   });
 
+  it("AdminClient.getSchedules returns the schedule for this admin", async () => {
+    const schedules = await adminClient.getSchedules();
+    expect(schedules.length).toBeGreaterThanOrEqual(1);
+    expect(
+      schedules.some(s => s.beneficiary.toString() === beneficiaryKeypair.publicKey.toString())
+    ).toBe(true);
+  });
+
+  it("BeneficiaryClient.getSchedules returns the schedule for this beneficiary", async () => {
+    const schedules = await beneficiaryClient.getSchedules();
+    expect(schedules.length).toBeGreaterThanOrEqual(1);
+    expect(schedules.some(s => s.amount.toNumber() === TOTAL_TOKENS)).toBe(true);
+  });
+
   it("claims after vesting duration elapses", async () => {
     await sleep((DURATION_SECS + 1) * 1000);
 

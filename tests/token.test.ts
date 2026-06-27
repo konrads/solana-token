@@ -27,7 +27,7 @@ describe("vesting", () => {
   let mint: anchor.web3.PublicKey;
   let adminTokenAccount: anchor.web3.PublicKey;
 
-  // Creates a funded beneficiary keypair + provider. Called at describe-scope.
+  // at describe-scope so each block gets its own keypair and fresh PDAs
   const newBeneficiary = () => {
     const keypair = Keypair.generate();
     svm.airdrop(keypair.publicKey, BigInt(LAMPORTS_PER_SOL));
@@ -35,7 +35,7 @@ describe("vesting", () => {
     return { keypair, provider };
   };
 
-  // Creates a BeneficiaryClient with the correct provider active. Call from beforeAll after mint is set.
+  // call from beforeAll — constructor needs mint, which isn't set at describe-scope
   const makeClient = (keypair: Keypair, provider: LiteSVMProvider): BeneficiaryClient => {
     anchor.setProvider(provider as any);
     const client = new BeneficiaryClient(keypair.publicKey, adminProvider.wallet.publicKey, mint);
@@ -43,7 +43,7 @@ describe("vesting", () => {
     return client;
   };
 
-  // Creates an ATA for `owner`, funded by the admin.
+  // admin is fee payer
   const createAta = async (owner: anchor.web3.PublicKey): Promise<anchor.web3.PublicKey> => {
     const ata = getAssociatedTokenAddressSync(mint, owner);
     await adminProvider.sendAndConfirm!(
@@ -55,14 +55,13 @@ describe("vesting", () => {
     return ata;
   };
 
-  // Sets the VM clock to startTime + offsetSecs.
   const setTime = (startTime: number, offsetSecs: number): void => {
     const clock = svm.getClock();
     clock.unixTimestamp = BigInt(startTime) + BigInt(offsetSecs);
     svm.setClock(clock);
   };
 
-  // Creates a vesting schedule with standard params, returns startTime and beneficiary token account.
+  // returns startTime so tests can jump the clock relative to schedule start
   const setupSchedule = async (
     keypair: Keypair,
     cliffSecs: number = CLIFF_SECONDS,
@@ -76,7 +75,7 @@ describe("vesting", () => {
     return { startTime, tokenAccount };
   };
 
-  // Fetches a token account balance as a plain number.
+  // returns amount as number, not BN
   const getTokenBalance = async (address: anchor.web3.PublicKey): Promise<number> => {
     return Number((await getAccount(adminProvider.connection, address)).amount);
   };
@@ -308,6 +307,53 @@ describe("vesting", () => {
     it("beneficiary B claims independently", async () => {
       await clientB.claimVesting();
       expect(await getTokenBalance(tokenAccountB)).toBe(TOTAL_TOKENS);
+    });
+  });
+
+  // ── phantom-style tx builder ──────────────────────────────────────────────
+
+  describe("buildClaimVestingTx", () => {
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
+    let tokenAccount: anchor.web3.PublicKey;
+    let startTime: number;
+
+    beforeAll(async () => {
+      client = makeClient(keypair, provider);
+      ({ startTime, tokenAccount } = await setupSchedule(keypair));
+    });
+
+    it("produces a sendable transaction that claims tokens", async () => {
+      setTime(startTime, DURATION_SECONDS);
+      const tx = await client.buildClaimVestingTx();
+      await provider.sendAndConfirm!(tx, []);
+      expect(await getTokenBalance(tokenAccount)).toBe(TOTAL_TOKENS);
+    });
+  });
+
+  // ── getSchedules ──────────────────────────────────────────────────────────
+
+  describe("getSchedules", () => {
+    const { keypair, provider } = newBeneficiary();
+    let client: BeneficiaryClient;
+
+    beforeAll(async () => {
+      client = makeClient(keypair, provider);
+      await setupSchedule(keypair);
+    });
+
+    it("returns the schedule for this beneficiary", async () => {
+      const pda = findVestingSchedulePda(adminProvider.wallet.publicKey, keypair.publicKey, mint);
+      const raw = svm.getAccount(pda)!;
+      // LiteSVM doesn't implement getProgramAccounts; inject it with real bytes from svm.getAccount.
+      // Direct assignment instead of jest.spyOn — spyOn requires the property to already exist.
+      (client["program"].provider.connection as any).getProgramAccounts = jest.fn()
+        .mockResolvedValueOnce([{ pubkey: pda, account: { ...raw, data: Buffer.from(raw.data) } }]);
+
+      const schedules = await client.getSchedules();
+      expect(schedules).toHaveLength(1);
+      expect(schedules[0].amount.toNumber()).toBe(TOTAL_TOKENS);
+      expect(schedules[0].beneficiary.toString()).toBe(keypair.publicKey.toString());
     });
   });
 

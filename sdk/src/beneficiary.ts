@@ -1,8 +1,8 @@
 import * as anchor from "@anchor-lang/core";
 import { BN } from "@anchor-lang/core";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
-import { createProgram, findVestingSchedulePda } from "./util";
+import { createProgram, createProgramWithProvider, findVestingSchedulePda, parseVestingSchedule } from "./util";
 import type { Token, TransactionSignature, VestingSchedule, VestingState } from "./types";
 
 export class BeneficiaryClient {
@@ -11,11 +11,12 @@ export class BeneficiaryClient {
   private readonly admin: PublicKey;
   private readonly mint: PublicKey;
 
-  constructor(beneficiary: PublicKey, admin: PublicKey, mint: PublicKey) {
+  // provider: pass a wallet-adapter provider instead of relying on global anchor.setProvider
+  constructor(beneficiary: PublicKey, admin: PublicKey, mint: PublicKey, provider?: anchor.Provider) {
     this.beneficiary = beneficiary;
     this.admin = admin;
     this.mint = mint;
-    this.program = createProgram();
+    this.program = provider ? createProgramWithProvider(provider) : createProgram();
   }
 
   async claimVesting(beneficiaryTokenAccount?: PublicKey): Promise<TransactionSignature> {
@@ -29,19 +30,30 @@ export class BeneficiaryClient {
     };
   }
 
+  // Phantom pattern: build unsigned tx, hand to useWallet().sendTransaction(tx, connection)
+  async buildClaimVestingTx(beneficiaryTokenAccount?: PublicKey): Promise<Transaction> {
+    const vestingSchedule = findVestingSchedulePda(this.admin, this.beneficiary, this.mint);
+    const tokenAccount = beneficiaryTokenAccount ?? getAssociatedTokenAddressSync(this.mint, this.beneficiary);
+    const tx = await this.program.methods
+      .claimVesting()
+      .accountsPartial({ vestingSchedule, beneficiaryTokenAccount: tokenAccount })
+      .transaction();
+    tx.feePayer = this.beneficiary;
+    return tx;
+  }
+
   async fetchVestingSchedule(): Promise<VestingSchedule> {
     const pda = findVestingSchedulePda(this.admin, this.beneficiary, this.mint);
-    const raw = await this.program.account.vestingSchedule.fetch(pda);
-    return {
-      admin: raw.admin,
-      beneficiary: raw.beneficiary,
-      mint: raw.mint,
-      amount: raw.amount,
-      startUnixTimestamp: raw.startUnixTimestamp.toNumber(),
-      cliffDurationSecs: raw.cliffDurationSecs.toNumber(),
-      vestingDurationSecs: raw.vestingDurationSecs.toNumber(),
-      amountClaimed: raw.amountClaimed,
-    };
+    return parseVestingSchedule(await this.program.account.vestingSchedule.fetch(pda));
+  }
+
+  // beneficiary doesn't know their admin's pubkey; listing by memcmp avoids requiring it
+  // beneficiary is second field after discriminator (past admin pubkey), offset 8+32=40
+  async getSchedules(): Promise<VestingSchedule[]> {
+    const accounts = await this.program.account.vestingSchedule.all([
+      { memcmp: { offset: 40, bytes: this.beneficiary.toBase58() } },
+    ]);
+    return accounts.map(({ account }) => parseVestingSchedule(account));
   }
 
   async fetchVestingState(nowSecs?: number): Promise<VestingState> {

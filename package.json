@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "jest --testPathPattern='\\.test\\.ts$'",
+    "test": "jest --testPathPattern='\\.test\\.ts$' --testPathIgnorePatterns='integration'",
     "test:integration": "bash scripts/test-integration.sh"
   },
   "dependencies": {
